@@ -14,10 +14,17 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "True") == "True"
 allowed_hosts_env = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,jabemsolutions.vercel.app,jabemsolutions-9m6egd5ej-moneybotsafrica-blip.vercel.app,jabeesolutions.vercel.app,https://jabemsolutions.vercel.app")
 ALLOWED_HOSTS = allowed_hosts_env.split(",")
 
-# Always allow the custom production domain
-for _domain in ("jabemsolutions.co.ke", "www.jabemsolutions.co.ke"):
-    if _domain not in ALLOWED_HOSTS:
-        ALLOWED_HOSTS.append(_domain)
+# Custom production domain on/off switch.
+# Off (the default) takes jabemsolutions.co.ke offline: Django answers
+# "Bad Request (400)" for it, while the *.vercel.app addresses keep working.
+# To bring the domain back, change the default below to "True" (or set the
+# CUSTOM_DOMAIN_ONLINE=True environment variable in Vercel) and redeploy.
+CUSTOM_DOMAINS = ("jabemsolutions.co.ke", "www.jabemsolutions.co.ke")
+CUSTOM_DOMAIN_ONLINE = os.environ.get("CUSTOM_DOMAIN_ONLINE", "False") == "True"
+if CUSTOM_DOMAIN_ONLINE:
+    for _domain in CUSTOM_DOMAINS:
+        if _domain not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(_domain)
 
 # For Vercel deployment, add dynamic Vercel domains
 if os.environ.get("VERCEL"):
@@ -39,6 +46,10 @@ if os.environ.get("VERCEL"):
 
 # Remove duplicates and empty strings
 ALLOWED_HOSTS = list(set([host for host in ALLOWED_HOSTS if host]))
+
+# While the domain is switched off, strip it even if DJANGO_ALLOWED_HOSTS lists it.
+if not CUSTOM_DOMAIN_ONLINE:
+    ALLOWED_HOSTS = [h for h in ALLOWED_HOSTS if h.lstrip(".") not in CUSTOM_DOMAINS]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
