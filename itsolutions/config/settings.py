@@ -9,6 +9,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-insecure-change-me-in-production")
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "True") == "True"
+# Never run the live site (Vercel) with DEBUG on: its error pages expose
+# settings and request details. Local development keeps the default above.
+if os.environ.get("VERCEL"):
+    DEBUG = False
 
 # Get allowed hosts from environment or default to localhost and Vercel domains
 allowed_hosts_env = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,jabemsolutions.vercel.app,jabemsolutions-9m6egd5ej-moneybotsafrica-blip.vercel.app,jabeesolutions.vercel.app,https://jabemsolutions.vercel.app")
@@ -68,6 +72,9 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # First, so a switched-off custom domain gets a plain offline page
+    # instead of a DisallowedHost error (see CUSTOM_DOMAIN_ONLINE above).
+    "core.middleware.DomainOfflineMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -144,6 +151,9 @@ USE_TZ = True
 
 # Static files are configured above with WhiteNoise
 STATICFILES_DIRS = [BASE_DIR / "static"]
+# With hashed static names (DEBUG off), a file missing from the manifest falls
+# back to its plain URL instead of raising a server error.
+WHITENOISE_MANIFEST_STRICT = False
 
 # Configure storage backend
 if DEBUG:
@@ -214,6 +224,9 @@ GOOGLE_SITE_VERIFICATION = os.environ.get(
 # Production hardening — only applied when DEBUG is off, so local dev over
 # plain http keeps working without extra setup.
 if not DEBUG:
+    # Vercel terminates HTTPS and forwards requests over HTTP with this header;
+    # without it the HTTPS redirect below would loop forever.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SECURE_SSL_REDIRECT", "True") == "True"
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
